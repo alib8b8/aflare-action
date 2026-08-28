@@ -1,0 +1,53 @@
+name: test
+
+# Dogfoods this wrapper action end to end — the same `uses: ./` form
+# Marketplace consumers get via alib8b8/aflare-action@v1. Runs the
+# zero-config example from the main aflare repo (checked out into a
+# subdirectory since the wrapper repo itself contains no workflows).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  wrapper-e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout aflare (examples + implementation)
+        uses: actions/checkout@v4
+        with:
+          repository: alib8b8/aflare
+          path: aflare-src
+
+      - name: Run workflow via wrapper (latest release)
+        id: latest_run
+        uses: ./
+        with:
+          workflow: examples/content-processor.yaml
+          working-directory: aflare-src
+
+      - name: Validate-only via wrapper (pinned version)
+        id: pinned_validate
+        uses: ./
+        with:
+          version: v0.11.0
+          workflow: examples/content-processor.yaml
+          validate-only: true
+          working-directory: aflare-src
+
+      - name: Assert outputs
+        shell: bash
+        run: |
+          test -n "${{ steps.latest_run.outputs.version }}" \
+            || { echo "latest run produced no version output"; exit 1; }
+          test "${{ steps.pinned_validate.outputs.version }}" = "v0.11.0" \
+            || { echo "pinned version mismatch: ${{ steps.pinned_validate.outputs.version }}"; exit 1; }
+          aflare version
+          echo "wrapper e2e ok"

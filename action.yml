@@ -1,0 +1,63 @@
+name: 'aflare'
+description: 'Run aflare AI workflows in CI — deterministic YAML pipelines with 70 built-in nodes, LLM steps, SSRF protection, and audit trails. Data never leaves your runner.'
+branding:
+  icon: 'zap'
+  color: 'purple'
+
+# Marketplace-facing wrapper: forwards everything to the implementation in
+# the main aflare repo. Pinned to an immutable commit SHA; after that
+# commit lands on main (aflare PR #119) the reference stays valid. Re-pin
+# to a release tag (e.g. v0.12.0) once a release ships with action/
+# included.
+inputs:
+  version:
+    description: 'aflare version to install (e.g. v0.11.0). Default: latest release'
+    required: false
+    default: 'latest'
+  workflow:
+    description: 'Path to the workflow YAML to run (relative to working-directory). Omit to only install the CLI for later steps.'
+    required: false
+    default: ''
+  set:
+    description: 'Workflow parameters, one KEY=VALUE per line (forwarded as --set; referenced in templates as {{var.KEY}})'
+    required: false
+    default: ''
+  safe-mode:
+    description: 'Run in safe mode (disables execute and external nodes)'
+    required: false
+    default: 'false'
+  validate-only:
+    description: 'Validate the workflow without executing it (aflare validate)'
+    required: false
+    default: 'false'
+  working-directory:
+    description: 'Working directory for the workflow run'
+    required: false
+    default: '.'
+  token:
+    description: 'GitHub token used to resolve the latest release (avoids API rate limits)'
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: 'Installed aflare version'
+    value: ${{ steps.aflare.outputs.version }}
+  output:
+    description: 'Final output of the workflow run (empty when validate-only or install-only)'
+    value: ${{ steps.aflare.outputs.output }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: 'aflare'
+      id: aflare
+      uses: alib8b8/aflare/action@eda7e9e1034821bf4fc150b00d4cb9c0dd1abba1
+      with:
+        version: ${{ inputs.version }}
+        workflow: ${{ inputs.workflow }}
+        set: ${{ inputs.set }}
+        safe-mode: ${{ inputs.safe-mode }}
+        validate-only: ${{ inputs.validate-only }}
+        working-directory: ${{ inputs.working-directory }}
+        token: ${{ inputs.token }}
